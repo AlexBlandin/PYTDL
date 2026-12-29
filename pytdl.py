@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
-#   "yt-dlp[default,curl-cffi]>=2025.11.12",
+#   "yt-dlp[default,curl-cffi]>=2026.12.12",
 #   "tqdm",
 #   "attrs",
 #   "cattrs",
@@ -106,7 +106,7 @@ class PYTDL(Cmd):
   is_dated: bool = False
   "Do we use a dated output by default? (Excludes site-specific downloads i.e. twitch.tv)"
 
-  naptime: int = 3
+  naptime: int = 120
   "Average wait-time between downloads"
   maxres: int = 0
   "Highest resolution for videos, if any (0 is uncapped)"
@@ -483,9 +483,14 @@ class PYTDL(Cmd):
           url.search = str(search)
           url.pathname = "/watch"
         url.hostname = "www.youtube.com"
-        if not any(url.pathname.startswith(pn) for pn in ("/watch", "/playlist", "/@", "/channel/", "/c/", "/user/")):
+        if url.pathname.startswith("/v/"):
+          vid = url.pathname.split("/v/")[-1]
+          search = URLSearchParams(f"v={vid}")
           url.pathname = "/watch"
+          url.search = str(search)
+        if not any(url.pathname.startswith(pn) for pn in ("/watch", "/playlist", "/@", "/channel/", "/c/", "/user/")):
           vid = url.pathname.split("/")[-1]
+          url.pathname = "/watch"
           url.search = f"v={vid}"
         if url.search:
           search = URLSearchParams(url.search)
@@ -635,6 +640,10 @@ class PYTDL(Cmd):
     """Toggle whether to force redownloads of videos."""
     self.is_forced = not self.is_forced
     print("Force downloads" if self.is_forced else "Doesn't force downloads")  # noqa: T201
+
+  def do_forced(self: Self, _arg: str = "") -> None:
+    """Toggle whether to force redownloads of videos."""
+    self.do_force()
 
   def do_idle(self: Self, _arg: str = "") -> None:
     """Idle mode keeps you from having to interact with the batch downloader, letting you go do something else."""
@@ -801,11 +810,13 @@ class PYTDL(Cmd):
     """  # noqa: D415
     still_live, urls = [], arg.split() if isinstance(arg, str) else arg
     urls = list(map(self.clean_url, urls))
+    n_urls = len(urls)
     if urls:
       set_title(f"downloading {len(urls)} URL{'s' * (len(urls) != 1)}")
       print(f"Getting {len(urls)} URL{'s' * (len(urls) != 1)}")  # noqa: T201
       try:
         for i, url in tqdm(enumerate(urls, 1), ascii=self.is_ascii, ncols=100, unit="vid"):
+          set_title(f"downloading {i}/{len(urls)} URLs")
           if (
             self.is_supported(url)
             and (
@@ -817,7 +828,11 @@ class PYTDL(Cmd):
               still_live.append(url)
               continue
             self.download(url)
-            sleep(randint(0, self.naptime * 2) + random())
+            if n_urls > 1 and i < n_urls:
+              sleep_duration = randint(max(self.naptime // 2, 0), int(self.naptime * 1.5)) + random() # TODO: max(half-time) hack, refactor!
+              if self.is_youtube(url): sleep_duration *= 10
+              set_title(f"sleeping {sleep_duration:0.1f}s")
+              sleep(sleep_duration)
       except KeyboardInterrupt:
         print()  # noqa: T201
         print("Stopped by user")  # noqa: T201
@@ -944,6 +959,11 @@ class PYTDL(Cmd):
       term("cls")  # noqa: S607, S605
     else:
       term("clear")  # noqa: S605, S607
+
+  def do_echo(self: Self, arg: str = "") -> None:
+    urls = arg.split() if isinstance(arg, str) else arg
+    urls = list(map(self.clean_url, urls))
+    print(urls)
 
   def do_exit(self: Self, _arg: str = "") -> Literal[True]:
     """Exit PYTDL."""

@@ -19,7 +19,7 @@ dependencies = [
   "textual>=6.2.1",
   "textual-speedups>=0.2.0",
   "tqdm>=4.66.4",
-  "yt-dlp[default,curl-cffi]>=2025.11.12",
+  "yt-dlp[default,curl-cffi]>=2026.12.12",
 ]
 
 [project.urls]
@@ -28,10 +28,7 @@ Issues = "https://github.com/alexblandin/PYTDL/issues"
 Source = "https://github.com/alexblandin/PYTDL"
 
 [dependency-groups]
-dev = [
-  "ruff>=0.14.0",
-  "textual-dev>=1.7.0",
-]
+dev = ["ruff", "textual-dev", "ty", "zuban"]
 
 [build-system]
 requires = ["hatchling"]
@@ -70,6 +67,9 @@ ignore = [
   "COM819",  # ruff format
   "ISC001",  # ruff format
   "ISC002",  # ruff format
+]
+unfixable = [
+  "F401", # don't auto-remove unused imports
 ]
 
 [tool.ruff.lint.pydocstyle]
